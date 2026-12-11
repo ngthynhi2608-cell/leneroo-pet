@@ -1,0 +1,49 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // THAY UID_ADMIN_BAN_VAO_DAY bang UID cua tai khoan Admin duy nhat.
+    function isAdmin() {
+      return request.auth != null && request.auth.uid == "H5nZDIbibFfPJuLArJHbd1BVZN03";
+    }
+
+    match /posts/{postId} {
+      // Moi nguoi deu xem duoc album cong dong.
+      allow read: if true;
+
+      // Chi tai khoan da dang nhap duoc tao bai cho chinh minh.
+      allow create: if request.auth != null
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerName is string
+        && request.resource.data.note is string
+        && request.resource.data.note.size() <= 300
+        && request.resource.data.imageUrl is string
+        && request.resource.data.imageUrl.matches('https://res[.]cloudinary[.]com/u4nd7tcq/.*');      
+
+      // Admin xoa duoc tat ca; thanh vien chi xoa bai cua minh.
+      allow delete: if request.auth != null
+        && (isAdmin() || resource.data.ownerUid == request.auth.uid);
+
+      // Chua mo chuc nang sua bai tu client de tranh sua ownerUid/imageUrl.
+      allow update: if false;
+
+      match /comments/{commentId} {
+        allow read: if exists(/databases/$(database)/documents/posts/$(postId));
+        allow create: if request.auth != null
+          && exists(/databases/$(database)/documents/posts/$(postId))
+          && request.resource.data.keys().hasAll(['ownerUid', 'ownerName', 'text', 'createdAt'])
+          && request.resource.data.keys().hasOnly(['ownerUid', 'ownerName', 'text', 'createdAt'])
+          && request.resource.data.ownerUid == request.auth.uid
+          && request.resource.data.ownerName is string
+          && request.resource.data.ownerName.size() <= 100
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 300
+          && request.resource.data.createdAt == request.time;
+        allow delete: if request.auth != null
+          && (isAdmin() || resource.data.ownerUid == request.auth.uid);
+        allow update: if false;
+      }
+    }
+  }
+}
+

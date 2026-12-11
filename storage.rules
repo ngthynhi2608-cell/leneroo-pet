@@ -1,0 +1,20 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // THAY UID_ADMIN_BAN_VAO_DAY bang cung UID Admin trong Firestore Rules.
+    function isAdmin() {
+      return request.auth != null && request.auth.uid == "UID_ADMIN_BAN_VAO_DAY";
+    }
+
+    match /pet-images/{userId}/{fileName} {
+      allow read: if true;
+      allow create: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
+      allow delete: if request.auth != null
+        && (isAdmin() || request.auth.uid == userId);
+      allow update: if false;
+    }
+  }
+}
