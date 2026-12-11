@@ -17,7 +17,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
   getFirestore, collection, addDoc, deleteDoc, doc, onSnapshot,
-  orderBy, query, serverTimestamp
+  orderBy, query, serverTimestamp, runTransaction
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import {
   getStorage, ref, uploadBytes, getDownloadURL, deleteObject
@@ -74,6 +74,7 @@ let currentUser = null;
 let unsubscribePosts = null;
 let postsCache = [];
 let commentListeners = [];
+let likeListeners = [];
 const commentDrafts = new Map();
 const expandedComments = new Set();
 
@@ -185,6 +186,8 @@ function escapeText(value) {
 }
 
 function renderPosts(posts) {
+  likeListeners.forEach(stop => stop());
+  likeListeners = [];
   commentListeners.forEach(stop => stop());
   commentListeners = [];
   gallery.replaceChildren();
@@ -223,9 +226,64 @@ function renderPosts(posts) {
       removeButton.addEventListener('click', () => removePost(post));
       figure.appendChild(removeButton);
     }
+    figure.appendChild(createLikes(post));
     figure.appendChild(createComments(post));
     gallery.appendChild(figure);
   });
+}
+
+function createLikes(post) {
+  const panel = document.createElement('div');
+  panel.className = 'like-panel';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'like-button';
+  button.textContent = '♡ Thích';
+  button.setAttribute('aria-pressed', 'false');
+  button.disabled = true;
+  const count = document.createElement('span');
+  count.className = 'like-count';
+  count.setAttribute('aria-live', 'polite');
+  count.textContent = 'Đang tải...';
+  panel.append(button, count);
+  const likes = collection(db, 'posts', post.id, 'likes');
+  let busy = false;
+  let ready = false;
+  const stop = onSnapshot(likes, snapshot => {
+    const liked = !!currentUser && snapshot.docs.some(item => item.id === currentUser.uid);
+    button.classList.toggle('liked', liked);
+    button.setAttribute('aria-pressed', String(liked));
+    button.textContent = liked ? '♥ Đã thích' : '♡ Thích';
+    count.textContent = `${snapshot.size} lượt thích`;
+    ready = true;
+    button.disabled = busy;
+  }, error => {
+    ready = false;
+    button.disabled = true;
+    count.textContent = 'Không tải được lượt thích';
+    console.error(error);
+  });
+  likeListeners.push(stop);
+  button.addEventListener('click', async () => {
+    if (!currentUser) { alert('Vui lòng đăng nhập để thích bài viết.'); return; }
+    if (busy || !ready) return;
+    busy = true;
+    button.disabled = true;
+    const likeRef = doc(likes, currentUser.uid);
+    try {
+      await runTransaction(db, async transaction => {
+        const existing = await transaction.get(likeRef);
+        if (existing.exists()) transaction.delete(likeRef);
+        else transaction.set(likeRef, { createdAt: serverTimestamp() });
+      });
+    } catch (error) {
+      alert('Không thể cập nhật lượt thích: ' + error.message);
+    } finally {
+      busy = false;
+      button.disabled = !ready;
+    }
+  });
+  return panel;
 }
 
 function createComments(post) {

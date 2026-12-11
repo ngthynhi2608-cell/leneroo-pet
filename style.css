@@ -102,3 +102,10 @@
 .auth-google:hover {
     background: #fff0f5;
 }
+/* THICH BAI VIET */
+.like-panel{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:10px 16px;border-top:1px solid var(--line)}
+.like-button{border:1px solid var(--line);background:#fff8f5;color:var(--brown);border-radius:22px;padding:8px 14px;font:inherit;font-size:13px;font-weight:900;cursor:pointer;transition:.2s}
+.like-button:hover{background:var(--pink)}
+.like-button.liked{color:#b83255;background:#ffe4ec;border-color:#f4b7c7}
+.like-button:disabled{opacity:.6;cursor:wait}
+.like-count{font-size:12px;color:var(--muted)}
