@@ -292,7 +292,7 @@ function createComments(post) {
   const toggle = document.createElement('button');
   toggle.type = 'button';
   toggle.className = 'comment-toggle';
-  toggle.textContent = '💬 Bình luận';
+  toggle.textContent = '💬 Bình luận (đang tải...)';
   const body = document.createElement('div');
   body.hidden = true;
   const list = document.createElement('div');
@@ -306,6 +306,8 @@ function createComments(post) {
     body.hidden = false;
     toggle.setAttribute('aria-expanded', 'true');
     expandedComments.add(post.id);
+  }
+  function listenComments() {
     if (stop) return;
     list.textContent = 'Đang tải bình luận...';
     stop = onSnapshot(query(comments, orderBy('createdAt', 'asc')), snapshot => {
@@ -337,7 +339,10 @@ function createComments(post) {
         }
         list.appendChild(row);
       });
-    }, error => { list.textContent = 'Không tải được bình luận: ' + error.message; });
+    }, error => {
+      toggle.textContent = '💬 Bình luận (không tải được)';
+      list.textContent = 'Không tải được bình luận: ' + error.message;
+    });
     commentListeners.push(stop);
   }
   toggle.setAttribute('aria-expanded', 'false');
@@ -347,7 +352,6 @@ function createComments(post) {
       body.hidden = true;
       toggle.setAttribute('aria-expanded', 'false');
       expandedComments.delete(post.id);
-      if (stop) { stop(); commentListeners = commentListeners.filter(fn => fn !== stop); stop = null; }
     }
   });
   body.appendChild(list);
@@ -395,6 +399,7 @@ function createComments(post) {
   }
   body.appendChild(status);
   panel.append(toggle, body);
+  listenComments();
   if (expandedComments.has(post.id)) open();
   return panel;
 }
