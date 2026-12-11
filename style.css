@@ -109,3 +109,9 @@
 .like-button.liked{color:#b83255;background:#ffe4ec;border-color:#f4b7c7}
 .like-button:disabled{opacity:.6;cursor:wait}
 .like-count{font-size:12px;color:var(--muted)}
+
+/* Danh sach nguoi thich */
+.like-count-button{border:0;background:transparent;font:inherit;font-size:12px;color:var(--muted);cursor:pointer;text-decoration:underline;padding:5px}
+.like-names{flex-basis:100%;min-width:0;background:#fff8f5;border-radius:12px;padding:10px 12px;font-size:13px;max-height:220px;overflow:auto;overflow-wrap:anywhere}
+.like-names[hidden]{display:none}
+.like-names p{padding:4px 0;color:var(--brown)}
