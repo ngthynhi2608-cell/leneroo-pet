@@ -241,11 +241,20 @@ function createLikes(post) {
   button.textContent = '♡ Thích';
   button.setAttribute('aria-pressed', 'false');
   button.disabled = true;
-  const count = document.createElement('span');
-  count.className = 'like-count';
+  const count = document.createElement('button');
+  count.type = 'button';
+  count.className = 'like-count like-count-button';
+  count.setAttribute('aria-expanded', 'false');
   count.setAttribute('aria-live', 'polite');
   count.textContent = 'Đang tải...';
-  panel.append(button, count);
+  const list = document.createElement('div');
+  list.className = 'like-names';
+  list.hidden = true;
+  count.addEventListener('click', () => {
+    list.hidden = !list.hidden;
+    count.setAttribute('aria-expanded', String(!list.hidden));
+  });
+  panel.append(button, count, list);
   const likes = collection(db, 'posts', post.id, 'likes');
   let busy = false;
   let ready = false;
@@ -255,12 +264,28 @@ function createLikes(post) {
     button.setAttribute('aria-pressed', String(liked));
     button.textContent = liked ? '♥ Đã thích' : '♡ Thích';
     count.textContent = `${snapshot.size} lượt thích`;
+    list.replaceChildren();
+    const heading = document.createElement('strong');
+    heading.textContent = 'Những người đã thích';
+    list.appendChild(heading);
+    if (snapshot.empty) {
+      const row = document.createElement('p');
+      row.textContent = 'Chưa có lượt thích nào.';
+      list.appendChild(row);
+    }
+    snapshot.forEach(item => {
+      const row = document.createElement('p');
+      const name = item.data().ownerName || (item.id === currentUser?.uid ? currentUser.displayName || 'Bạn' : 'Thành viên (chưa có tên)');
+      row.textContent = '♥ ' + name;
+      list.appendChild(row);
+    });
     ready = true;
     button.disabled = busy;
   }, error => {
     ready = false;
     button.disabled = true;
     count.textContent = 'Không tải được lượt thích';
+    list.textContent = 'Không tải được danh sách.';
     console.error(error);
   });
   likeListeners.push(stop);
@@ -270,11 +295,12 @@ function createLikes(post) {
     busy = true;
     button.disabled = true;
     const likeRef = doc(likes, currentUser.uid);
+    const ownerName = (currentUser.displayName || 'Thành viên').slice(0, 100);
     try {
       await runTransaction(db, async transaction => {
         const existing = await transaction.get(likeRef);
         if (existing.exists()) transaction.delete(likeRef);
-        else transaction.set(likeRef, { createdAt: serverTimestamp() });
+        else transaction.set(likeRef, { createdAt: serverTimestamp(), ownerName });
       });
     } catch (error) {
       alert('Không thể cập nhật lượt thích: ' + error.message);
@@ -292,7 +318,7 @@ function createComments(post) {
   const toggle = document.createElement('button');
   toggle.type = 'button';
   toggle.className = 'comment-toggle';
-  toggle.textContent = '💬 Bình luận';
+  toggle.textContent = '💬 Bình luận (đang tải...)';
   const body = document.createElement('div');
   body.hidden = true;
   const list = document.createElement('div');
@@ -306,6 +332,8 @@ function createComments(post) {
     body.hidden = false;
     toggle.setAttribute('aria-expanded', 'true');
     expandedComments.add(post.id);
+  }
+  function listenComments() {
     if (stop) return;
     list.textContent = 'Đang tải bình luận...';
     stop = onSnapshot(query(comments, orderBy('createdAt', 'asc')), snapshot => {
@@ -337,7 +365,10 @@ function createComments(post) {
         }
         list.appendChild(row);
       });
-    }, error => { list.textContent = 'Không tải được bình luận: ' + error.message; });
+    }, error => {
+      toggle.textContent = '💬 Bình luận (không tải được)';
+      list.textContent = 'Không tải được bình luận: ' + error.message;
+    });
     commentListeners.push(stop);
   }
   toggle.setAttribute('aria-expanded', 'false');
@@ -347,7 +378,6 @@ function createComments(post) {
       body.hidden = true;
       toggle.setAttribute('aria-expanded', 'false');
       expandedComments.delete(post.id);
-      if (stop) { stop(); commentListeners = commentListeners.filter(fn => fn !== stop); stop = null; }
     }
   });
   body.appendChild(list);
@@ -395,6 +425,7 @@ function createComments(post) {
   }
   body.appendChild(status);
   panel.append(toggle, body);
+  listenComments();
   if (expandedComments.has(post.id)) open();
   return panel;
 }
